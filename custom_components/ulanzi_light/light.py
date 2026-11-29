@@ -11,7 +11,6 @@ from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
     ATTR_COLOR_TEMP_KELVIN,
     ATTR_EFFECT,
-    ATTR_PRESET_MODE,
     EFFECT_OFF,
     ColorMode,
     LightEntity,
@@ -34,9 +33,9 @@ from .const import (
     DEFAULT_POLL_INTERVAL,
     DOMAIN,
     EFFECTS,
+    EFFECT_PLANT,
     MAX_KELVIN,
     MIN_KELVIN,
-    PRESET_PLANT,
     UlanziStatus,
     cmd_brightness,
     cmd_color_temp,
@@ -70,11 +69,8 @@ class UlanziLight(LightEntity, RestoreEntity):
     _attr_assumed_state = True
     _attr_color_mode = ColorMode.COLOR_TEMP
     _attr_supported_color_modes = {ColorMode.COLOR_TEMP}
-    _attr_supported_features = (
-        LightEntityFeature.EFFECT | LightEntityFeature.PRESET_MODE
-    )
-    _attr_effect_list = [EFFECT_OFF, *EFFECTS]
-    _attr_preset_modes = [PRESET_PLANT]
+    _attr_supported_features = LightEntityFeature.EFFECT
+    _attr_effect_list = [EFFECT_OFF, *EFFECTS, EFFECT_PLANT]
     _attr_min_color_temp_kelvin = MIN_KELVIN
     _attr_max_color_temp_kelvin = MAX_KELVIN
 
@@ -90,7 +86,6 @@ class UlanziLight(LightEntity, RestoreEntity):
         self._attr_brightness = 128
         self._attr_color_temp_kelvin = 5600
         self._attr_effect = EFFECT_OFF
-        self._attr_preset_mode = None
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device.address)},
             connections={(dr.CONNECTION_BLUETOOTH, device.address)},
@@ -108,8 +103,6 @@ class UlanziLight(LightEntity, RestoreEntity):
                 self._attr_color_temp_kelvin = int(k)
             if (e := last.attributes.get(ATTR_EFFECT)) in self._attr_effect_list:
                 self._attr_effect = e
-            if (p := last.attributes.get(ATTR_PRESET_MODE)) in self._attr_preset_modes:
-                self._attr_preset_mode = p
 
         address = self._device.address
         self._attr_available = bluetooth.async_address_present(
@@ -163,15 +156,14 @@ class UlanziLight(LightEntity, RestoreEntity):
             self._attr_max_color_temp_kelvin = status.max_kelvin
         if status.kelvin:
             self._attr_color_temp_kelvin = status.kelvin
-        self._attr_effect = status.effect or EFFECT_OFF
-        # The plant preset is active when the light sits at full brightness
-        # on the growth temperature with no effect running.
-        if (
-            status.effect is None
-            and status.brightness_pct >= 99
-            and status.kelvin == MAX_KELVIN
-        ):
-            self._attr_preset_mode = PRESET_PLANT
+        # The "plant" effect is active when the light sits at full
+        # brightness on the growth temperature with no lamp effect running.
+        if status.effect:
+            self._attr_effect = status.effect
+        elif status.brightness_pct >= 99 and status.kelvin == MAX_KELVIN:
+            self._attr_effect = EFFECT_PLANT
+        else:
+            self._attr_effect = EFFECT_OFF
 
     @callback
     def _on_status(self, status: UlanziStatus) -> None:
@@ -193,12 +185,11 @@ class UlanziLight(LightEntity, RestoreEntity):
             _LOGGER.debug("%s: state not read: %s", self._device.name, err)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        # The "plant" preset: full brightness at the growth temperature.
-        if kwargs.get(ATTR_PRESET_MODE) == PRESET_PLANT:
-            self._attr_preset_mode = PRESET_PLANT
+        # The "plant" effect: full brightness at the growth temperature.
+        if kwargs.get(ATTR_EFFECT) == EFFECT_PLANT:
+            self._attr_effect = EFFECT_PLANT
             self._attr_brightness = 255
             self._attr_color_temp_kelvin = MAX_KELVIN
-            self._attr_effect = EFFECT_OFF
             status = await self._device.send(
                 CMD_ON, cmd_brightness(100), cmd_color_temp(MAX_KELVIN)
             )
@@ -206,7 +197,6 @@ class UlanziLight(LightEntity, RestoreEntity):
                 self._attr_is_on = True
             self.async_write_ha_state()
             return
-        self._attr_preset_mode = None
 
         packets: list[bytes] = []
         if not self._attr_is_on:
@@ -256,7 +246,6 @@ class UlanziLight(LightEntity, RestoreEntity):
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        self._attr_preset_mode = None
         # A transition on turn-off is the "dusk" scene: fade dim and warm,
         # then switch off.
         transition = float(kwargs.get("transition") or 0)

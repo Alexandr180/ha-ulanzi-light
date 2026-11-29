@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.4
+
+- Fixed: the **`plant`** growth mode is now exposed as a native light
+  **effect** instead of a preset — current Home Assistant core removed
+  `preset_mode` from light entities, so 0.4.3 failed to load on them.
+  One tap of **Эффект → `plant`** in the light card still sets the
+  growth mode (100 % / 6500 K).
+
 ## 0.4.3
 
 - **All light features now live in the native light card (the device):**
