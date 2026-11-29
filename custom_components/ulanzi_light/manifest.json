@@ -1,0 +1,17 @@
+{
+  "domain": "ulanzi_light",
+  "name": "Ulanzi Light",
+  "bluetooth": [
+    { "local_name": "Ulanzi light*", "connectable": true },
+    { "manufacturer_id": 65295, "connectable": true }
+  ],
+  "codeowners": ["@Alexandr180", "@meszimark"],
+  "config_flow": true,
+  "dependencies": ["bluetooth_adapters"],
+  "documentation": "https://github.com/Alexandr180/ha-ulanzi-light",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/Alexandr180/ha-ulanzi-light/issues",
+  "requirements": [],
+  "version": "0.4.0"
+}

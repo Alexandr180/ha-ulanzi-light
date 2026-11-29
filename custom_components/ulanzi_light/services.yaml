@@ -1,0 +1,107 @@
+dawn:
+  name: "Dawn (wake-up fade)"
+  description: >-
+    Slowly fades the light up from dim and warm to the target brightness
+    and colour temperature. If the light is off it turns on at the first step.
+  fields:
+    entity_id:
+      name: Entity
+      description: The light(s) to fade. All Ulanzi lights if omitted.
+      selector:
+        entity:
+          domain: light
+    mode:
+      name: Mode
+      description: "fast = 5 minutes, slow = 20 minutes (or set seconds explicitly)."
+      default: slow
+      selector:
+        select:
+          options:
+            - "slow"
+            - "fast"
+    seconds:
+      name: Seconds
+      description: Duration in seconds (10-3600). Overrides mode.
+      selector:
+        number:
+          min: 10
+          max: 3600
+    brightness:
+      name: Brightness
+      description: Target brightness in percent (1-100).
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+    color_temp_kelvin:
+      name: Colour temperature
+      description: Target colour temperature in Kelvin (2700-6500).
+      default: 4500
+      selector:
+        number:
+          min: 2700
+          max: 6500
+          step: 100
+dusk:
+  name: "Dusk (fade to off)"
+  description: >-
+    Slowly fades the light down to dim and warm, then switches it off.
+  fields:
+    entity_id:
+      name: Entity
+      description: The light(s) to fade. All Ulanzi lights if omitted.
+      selector:
+        entity:
+          domain: light
+    mode:
+      name: Mode
+      description: "fast = 5 minutes, slow = 20 minutes (or set seconds explicitly)."
+      default: slow
+      selector:
+        select:
+          options:
+            - "slow"
+            - "fast"
+    seconds:
+      name: Seconds
+      description: Duration in seconds (10-3600). Overrides mode.
+      selector:
+        number:
+          min: 10
+          max: 3600
+plant:
+  name: "Plant (growth light)"
+  description: >-
+    Sets full brightness at the growth colour temperature (6500 K by
+    default), or switches the light off with enabled: false.
+  fields:
+    entity_id:
+      name: Entity
+      description: The light(s) to set. All Ulanzi lights if omitted.
+      selector:
+        entity:
+          domain: light
+    enabled:
+      name: Enabled
+      description: "true = growth mode on, false = light off."
+      default: true
+      selector:
+        boolean:
+    brightness:
+      name: Brightness
+      description: Brightness in percent (1-100).
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+    color_temp_kelvin:
+      name: Colour temperature
+      description: Colour temperature in Kelvin (2700-6500).
+      default: 6500
+      selector:
+        number:
+          min: 2700
+          max: 6500
+          step: 100
