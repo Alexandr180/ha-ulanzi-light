@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.5
+
+- The light card's **effect list is now `off` / `dawn` / `dusk` / `plant`**:
+  the built-in lamp effects (Flash, TV, Candle, Strobe 1–3) are no longer
+  exposed, and **dawn** and **dusk** were added as effects.
+  - **`dawn` (рассвет)** — fades up to 100 % / 4500 K over 5 minutes
+    (from the current state, or from 10 % / 2700 K when off);
+  - **`dusk` (закат)** — fades down to 8 % / 2700 K over 5 minutes, then off;
+  - **`plant` (растения)** — 100 % / 6500 K, as before.
+  The effects run the exact same scenes as the `ulanzi_light.dawn/dusk/plant`
+  services (fast mode), in the background.
+- The turn-on/turn-off `transition` fades were removed — dawn and dusk are
+  effects now. The card no longer sets `show_transition`.
+
 ## 0.4.4
 
 - Fixed: the **`plant`** growth mode is now exposed as a native light

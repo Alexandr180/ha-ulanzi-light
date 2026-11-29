@@ -32,17 +32,17 @@ from .const import (
     CONF_POLL_INTERVAL,
     DEFAULT_POLL_INTERVAL,
     DOMAIN,
-    EFFECTS,
+    EFFECT_DAWN,
+    EFFECT_DUSK,
     EFFECT_PLANT,
     MAX_KELVIN,
     MIN_KELVIN,
     UlanziStatus,
     cmd_brightness,
     cmd_color_temp,
-    cmd_effect,
 )
 from .device import UlanziDevice
-from .scenes import _ramp
+from .scenes import CONF_MODE, MODE_FAST, _scene_dawn, _scene_dusk, _scene_plant
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ class UlanziLight(LightEntity, RestoreEntity):
     _attr_color_mode = ColorMode.COLOR_TEMP
     _attr_supported_color_modes = {ColorMode.COLOR_TEMP}
     _attr_supported_features = LightEntityFeature.EFFECT
-    _attr_effect_list = [EFFECT_OFF, *EFFECTS, EFFECT_PLANT]
+    _attr_effect_list = [EFFECT_OFF, EFFECT_DAWN, EFFECT_DUSK, EFFECT_PLANT]
     _attr_min_color_temp_kelvin = MIN_KELVIN
     _attr_max_color_temp_kelvin = MAX_KELVIN
 
@@ -81,6 +81,7 @@ class UlanziLight(LightEntity, RestoreEntity):
         # polling is not used: it would also poll after every command and
         # close the link each time.
         self._poll_interval = poll_interval
+        self._scene_task = None
         self._attr_unique_id = device.address
         self._attr_is_on = False
         self._attr_brightness = 128
@@ -156,10 +157,12 @@ class UlanziLight(LightEntity, RestoreEntity):
             self._attr_max_color_temp_kelvin = status.max_kelvin
         if status.kelvin:
             self._attr_color_temp_kelvin = status.kelvin
-        # The "plant" effect is active when the light sits at full
-        # brightness on the growth temperature with no lamp effect running.
-        if status.effect:
-            self._attr_effect = status.effect
+        # Effects the light itself runs (from the Ulanzi app) are only
+        # shown if we expose them; "plant" is active when the light sits
+        # at full brightness on the growth temperature.
+        lamp_effect = status.effect
+        if lamp_effect in self._attr_effect_list:
+            self._attr_effect = lamp_effect
         elif status.brightness_pct >= 99 and status.kelvin == MAX_KELVIN:
             self._attr_effect = EFFECT_PLANT
         else:
@@ -185,24 +188,36 @@ class UlanziLight(LightEntity, RestoreEntity):
             _LOGGER.debug("%s: state not read: %s", self._device.name, err)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        # The "plant" effect: full brightness at the growth temperature.
-        if kwargs.get(ATTR_EFFECT) == EFFECT_PLANT:
+        effect = kwargs.get(ATTR_EFFECT)
+
+        # dawn / dusk / plant run the same scenes as the ulanzi_light
+        # dawn/dusk/plant services (fast mode: 5 minutes), in the
+        # background so the service call does not block for the whole fade.
+        if effect == EFFECT_DAWN:
+            self._attr_effect = EFFECT_DAWN
+            self._attr_is_on = True
+            self._start_scene(_scene_dawn(self._device, {CONF_MODE: MODE_FAST}), "dawn")
+            self.async_write_ha_state()
+            return
+        if effect == EFFECT_DUSK:
+            self._attr_effect = EFFECT_DUSK
+            self._start_scene(_scene_dusk(self._device, {CONF_MODE: MODE_FAST}), "dusk")
+            self.async_write_ha_state()
+            return
+        if effect == EFFECT_PLANT:
             self._attr_effect = EFFECT_PLANT
+            self._attr_is_on = True
             self._attr_brightness = 255
             self._attr_color_temp_kelvin = MAX_KELVIN
-            status = await self._device.send(
-                CMD_ON, cmd_brightness(100), cmd_color_temp(MAX_KELVIN)
-            )
-            if status is None:
-                self._attr_is_on = True
+            self._start_scene(_scene_plant(self._device, {}), "plant")
             self.async_write_ha_state()
             return
 
+        # Plain white light.
         packets: list[bytes] = []
         if not self._attr_is_on:
             packets.append(CMD_ON)
 
-        effect = kwargs.get(ATTR_EFFECT)
         if ATTR_COLOR_TEMP_KELVIN in kwargs:
             # Setting a colour temperature also ends a running effect.
             self._attr_color_temp_kelvin = int(kwargs[ATTR_COLOR_TEMP_KELVIN])
@@ -211,28 +226,6 @@ class UlanziLight(LightEntity, RestoreEntity):
         elif effect == EFFECT_OFF:
             self._attr_effect = EFFECT_OFF
             packets.append(cmd_color_temp(self._attr_color_temp_kelvin or 5600))
-        elif effect in EFFECTS:
-            self._attr_effect = effect
-            packets.append(cmd_effect(EFFECTS[effect]))
-
-        # A transition on turn-on is the "dawn" scene: fade from where the
-        # light is (or from dim and warm) up to the target over that time.
-        transition = float(kwargs.get("transition") or 0)
-        if transition > 0 and not effect:
-            target_pct = max(1, round((self._attr_brightness or 1) * 100 / 255))
-            target_k = self._attr_color_temp_kelvin or MAX_KELVIN
-            st = self._device.status
-            if st is not None and st.is_on:
-                start_pct, start_k, power_on = st.brightness_pct, st.kelvin, False
-            else:
-                start_pct, start_k, power_on = 10, MIN_KELVIN, True
-            self._attr_is_on = True
-            self.async_write_ha_state()
-            await _ramp(
-                self._device, self._device.name,
-                start_pct, start_k, target_pct, target_k, transition, power_on,
-            )
-            return
 
         if ATTR_BRIGHTNESS in kwargs:
             self._attr_brightness = int(kwargs[ATTR_BRIGHTNESS])
@@ -245,21 +238,16 @@ class UlanziLight(LightEntity, RestoreEntity):
             self._attr_is_on = True
         self.async_write_ha_state()
 
+    def _start_scene(self, coro, name: str) -> None:
+        """Run a scene in the background, cancelling any running one."""
+        old = self._scene_task
+        if old is not None and not old.done():
+            old.cancel()
+        self._scene_task = self.hass.async_create_background_task(
+            coro, f"{DOMAIN} {name} scene"
+        )
+
     async def async_turn_off(self, **kwargs: Any) -> None:
-        # A transition on turn-off is the "dusk" scene: fade dim and warm,
-        # then switch off.
-        transition = float(kwargs.get("transition") or 0)
-        if transition > 0:
-            st = self._device.status
-            if st is not None and st.is_on:
-                start_pct, start_k = st.brightness_pct, st.kelvin
-            else:
-                start_pct = max(1, round((self._attr_brightness or 1) * 100 / 255))
-                start_k = self._attr_color_temp_kelvin or MAX_KELVIN
-            await _ramp(
-                self._device, self._device.name,
-                start_pct, start_k, 1, MIN_KELVIN, transition, False,
-            )
         status = await self._device.send(CMD_OFF)
         if status is None:
             self._attr_is_on = False

@@ -17,8 +17,10 @@ MAX_POLL_INTERVAL = 3600
 MIN_KELVIN = 2700
 MAX_KELVIN = 6500
 
-# The "plant" mode (full brightness at the growth temperature) is exposed
-# as a native light effect: one tap in the effect picker.
+# The light card's effect picker: dawn and dusk run the same scenes as the
+# ulanzi_light.dawn/dusk services (fast mode), "plant" is the growth mode.
+EFFECT_DAWN = "dawn"
+EFFECT_DUSK = "dusk"
 EFFECT_PLANT = "plant"
 
 # FF A1 01 <x> <x> AA: power, mode and status commands.
