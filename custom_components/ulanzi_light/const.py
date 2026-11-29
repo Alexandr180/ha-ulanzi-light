@@ -17,6 +17,10 @@ MAX_POLL_INTERVAL = 3600
 MIN_KELVIN = 2700
 MAX_KELVIN = 6500
 
+# Preset shown in the light card's preset picker: full brightness at the
+# growth temperature (the "plant" scene as a one-tap state).
+PRESET_PLANT = "plant"
+
 # FF A1 01 <x> <x> AA: power, mode and status commands.
 CMD_ON = bytes([0xFF, 0xA1, 0x01, 0x00, 0x00, 0xAA])
 CMD_OFF = bytes([0xFF, 0xA1, 0x01, 0x01, 0x01, 0xAA])

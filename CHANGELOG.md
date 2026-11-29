@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.3
+
+- **All light features now live in the native light card (the device):**
+  - new preset **`plant`** — one tap in the preset picker sets the growth
+    mode (100 % / 6500 K); the state survives a Home Assistant restart;
+  - **smooth transitions**: turning on with a `transition` runs the dawn
+    scene (fade up), turning off with a `transition` runs the dusk scene
+    (fade down, then off); enable the transition slider in the light card
+    with `show_transition: true`;
+  - `dashboard/ulanzi_scenes_card.yaml` (v3) — the light card now has
+    `show_transition: true` out of the box.
+- `CHANGELOG.md` — history lives in the repository root.
+
 ## 0.4.2
 
 - Dashboard card v2 (`dashboard/ulanzi_scenes_card.yaml`): adds a live
