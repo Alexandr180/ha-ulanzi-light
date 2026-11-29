@@ -1,10 +1,17 @@
 # Changelog
 
+## 0.4.6
+
+- **`plant` was removed from the effect list** — it is now `off` / `dawn` /
+  `dusk` only. The `ulanzi_light.plant` service and the "Растения" buttons
+  on the dashboard card are unchanged.
+
 ## 0.4.5
 
-- The light card's **effect list is now `off` / `dawn` / `dusk` / `plant`**:
-  the built-in lamp effects (Flash, TV, Candle, Strobe 1–3) are no longer
-  exposed, and **dawn** and **dusk** were added as effects.
+- The light card's **effect list is now `off` / `dawn` / `dusk`**
+  (0.4.6 additionally removed `plant`): the built-in lamp effects (Flash,
+  TV, Candle, Strobe 1–3) are no longer exposed, and **dawn** and **dusk**
+  were added as effects.
   - **`dawn` (рассвет)** — fades up to 100 % / 4500 K over 5 minutes
     (from the current state, or from 10 % / 2700 K when off);
   - **`dusk` (закат)** — fades down to 8 % / 2700 K over 5 minutes, then off;

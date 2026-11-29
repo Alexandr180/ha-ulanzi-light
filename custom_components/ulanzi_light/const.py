@@ -17,11 +17,10 @@ MAX_POLL_INTERVAL = 3600
 MIN_KELVIN = 2700
 MAX_KELVIN = 6500
 
-# The light card's effect picker: dawn and dusk run the same scenes as the
-# ulanzi_light.dawn/dusk services (fast mode), "plant" is the growth mode.
+# The light card's effect picker: dawn and dusk run the same scenes as
+# the ulanzi_light.dawn/dusk services (fast mode).
 EFFECT_DAWN = "dawn"
 EFFECT_DUSK = "dusk"
-EFFECT_PLANT = "plant"
 
 # FF A1 01 <x> <x> AA: power, mode and status commands.
 CMD_ON = bytes([0xFF, 0xA1, 0x01, 0x00, 0x00, 0xAA])

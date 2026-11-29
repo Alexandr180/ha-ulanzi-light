@@ -34,7 +34,6 @@ from .const import (
     DOMAIN,
     EFFECT_DAWN,
     EFFECT_DUSK,
-    EFFECT_PLANT,
     MAX_KELVIN,
     MIN_KELVIN,
     UlanziStatus,
@@ -42,7 +41,7 @@ from .const import (
     cmd_color_temp,
 )
 from .device import UlanziDevice
-from .scenes import CONF_MODE, MODE_FAST, _scene_dawn, _scene_dusk, _scene_plant
+from .scenes import CONF_MODE, MODE_FAST, _scene_dawn, _scene_dusk
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,7 +69,7 @@ class UlanziLight(LightEntity, RestoreEntity):
     _attr_color_mode = ColorMode.COLOR_TEMP
     _attr_supported_color_modes = {ColorMode.COLOR_TEMP}
     _attr_supported_features = LightEntityFeature.EFFECT
-    _attr_effect_list = [EFFECT_OFF, EFFECT_DAWN, EFFECT_DUSK, EFFECT_PLANT]
+    _attr_effect_list = [EFFECT_OFF, EFFECT_DAWN, EFFECT_DUSK]
     _attr_min_color_temp_kelvin = MIN_KELVIN
     _attr_max_color_temp_kelvin = MAX_KELVIN
 
@@ -157,16 +156,12 @@ class UlanziLight(LightEntity, RestoreEntity):
             self._attr_max_color_temp_kelvin = status.max_kelvin
         if status.kelvin:
             self._attr_color_temp_kelvin = status.kelvin
-        # Effects the light itself runs (from the Ulanzi app) are only
-        # shown if we expose them; "plant" is active when the light sits
-        # at full brightness on the growth temperature.
+        # The light's own built-in effects (from the Ulanzi app) are not
+        # exposed; only the dawn/dusk scene markers we set ourselves are.
         lamp_effect = status.effect
-        if lamp_effect in self._attr_effect_list:
-            self._attr_effect = lamp_effect
-        elif status.brightness_pct >= 99 and status.kelvin == MAX_KELVIN:
-            self._attr_effect = EFFECT_PLANT
-        else:
-            self._attr_effect = EFFECT_OFF
+        self._attr_effect = (
+            lamp_effect if lamp_effect in self._attr_effect_list else EFFECT_OFF
+        )
 
     @callback
     def _on_status(self, status: UlanziStatus) -> None:
@@ -190,9 +185,9 @@ class UlanziLight(LightEntity, RestoreEntity):
     async def async_turn_on(self, **kwargs: Any) -> None:
         effect = kwargs.get(ATTR_EFFECT)
 
-        # dawn / dusk / plant run the same scenes as the ulanzi_light
-        # dawn/dusk/plant services (fast mode: 5 minutes), in the
-        # background so the service call does not block for the whole fade.
+        # dawn / dusk run the same scenes as the ulanzi_light dawn/dusk
+        # services (fast mode: 5 minutes), in the background so the
+        # service call does not block for the whole fade.
         if effect == EFFECT_DAWN:
             self._attr_effect = EFFECT_DAWN
             self._attr_is_on = True
@@ -202,14 +197,6 @@ class UlanziLight(LightEntity, RestoreEntity):
         if effect == EFFECT_DUSK:
             self._attr_effect = EFFECT_DUSK
             self._start_scene(_scene_dusk(self._device, {CONF_MODE: MODE_FAST}), "dusk")
-            self.async_write_ha_state()
-            return
-        if effect == EFFECT_PLANT:
-            self._attr_effect = EFFECT_PLANT
-            self._attr_is_on = True
-            self._attr_brightness = 255
-            self._attr_color_temp_kelvin = MAX_KELVIN
-            self._start_scene(_scene_plant(self._device, {}), "plant")
             self.async_write_ha_state()
             return
 
