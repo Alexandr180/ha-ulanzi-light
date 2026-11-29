@@ -42,6 +42,7 @@ class UlanziDevice:
         self._lock = asyncio.Lock()
         self._status_event = asyncio.Event()
         self._listeners: list[Callable[[UlanziStatus], None]] = []
+        self._scene_task: asyncio.Task | None = None
 
     @property
     def is_connected(self) -> bool:
@@ -51,6 +52,37 @@ class UlanziDevice:
         """Call listener for every status the light sends; returns a remover."""
         self._listeners.append(listener)
         return lambda: self._listeners.remove(listener)
+
+    @property
+    def scene_running(self) -> bool:
+        """True while a dawn/dusk/plant scene is still fading."""
+        task = self._scene_task
+        return task is not None and not task.done()
+
+    def _scene_done(self, task: asyncio.Task) -> None:
+        if self._scene_task is task:
+            self._scene_task = None
+
+    def scene_start(
+        self, hass: HomeAssistant, coro, name: str
+    ) -> asyncio.Task:
+        """Run a scene coroutine in the background.
+
+        Starting a new scene (dawn or dusk, from the light card or from a
+        service) always cancels the one that is running.
+        """
+        self.scene_cancel()
+        task = hass.async_create_background_task(coro, name)
+        self._scene_task = task
+        task.add_done_callback(self._scene_done)
+        return task
+
+    def scene_cancel(self) -> None:
+        """Stop the running scene, if any (manual control or a new scene)."""
+        task = self._scene_task
+        self._scene_task = None
+        if task is not None and not task.done():
+            task.cancel()
 
     def _on_disconnect(self, _client) -> None:
         _LOGGER.debug("%s: disconnected", self.name)

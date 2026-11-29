@@ -80,7 +80,6 @@ class UlanziLight(LightEntity, RestoreEntity):
         # polling is not used: it would also poll after every command and
         # close the link each time.
         self._poll_interval = poll_interval
-        self._scene_task = None
         self._attr_unique_id = device.address
         self._attr_is_on = False
         self._attr_brightness = 128
@@ -156,12 +155,18 @@ class UlanziLight(LightEntity, RestoreEntity):
             self._attr_max_color_temp_kelvin = status.max_kelvin
         if status.kelvin:
             self._attr_color_temp_kelvin = status.kelvin
-        # The light's own built-in effects (from the Ulanzi app) are not
-        # exposed; only the dawn/dusk scene markers we set ourselves are.
-        lamp_effect = status.effect
-        self._attr_effect = (
-            lamp_effect if lamp_effect in self._attr_effect_list else EFFECT_OFF
-        )
+        # While a dawn/dusk scene is still fading, keep its marker; the
+        # light itself reports no effect. Any manual control clears it.
+        if self._device.scene_running and self._attr_effect in (
+            EFFECT_DAWN,
+            EFFECT_DUSK,
+        ):
+            pass
+        else:
+            lamp_effect = status.effect
+            self._attr_effect = (
+                lamp_effect if lamp_effect in self._attr_effect_list else EFFECT_OFF
+            )
 
     @callback
     def _on_status(self, status: UlanziStatus) -> None:
@@ -187,18 +192,32 @@ class UlanziLight(LightEntity, RestoreEntity):
 
         # dawn / dusk run the same scenes as the ulanzi_light dawn/dusk
         # services (fast mode: 5 minutes), in the background so the
-        # service call does not block for the whole fade.
+        # service call does not block for the whole fade. Starting a
+        # scene always cancels the one that is running (dawn vs dusk).
         if effect == EFFECT_DAWN:
             self._attr_effect = EFFECT_DAWN
             self._attr_is_on = True
-            self._start_scene(_scene_dawn(self._device, {CONF_MODE: MODE_FAST}), "dawn")
+            self._device.scene_start(
+                self.hass,
+                _scene_dawn(self._device, {CONF_MODE: MODE_FAST}),
+                f"{DOMAIN} dawn scene",
+            )
             self.async_write_ha_state()
             return
         if effect == EFFECT_DUSK:
             self._attr_effect = EFFECT_DUSK
-            self._start_scene(_scene_dusk(self._device, {CONF_MODE: MODE_FAST}), "dusk")
+            self._device.scene_start(
+                self.hass,
+                _scene_dusk(self._device, {CONF_MODE: MODE_FAST}),
+                f"{DOMAIN} dusk scene",
+            )
             self.async_write_ha_state()
             return
+
+        # Manual control (switch, brightness or colour temperature): it
+        # stops a running dawn/dusk scene and clears its marker.
+        self._device.scene_cancel()
+        self._attr_effect = EFFECT_OFF
 
         # Plain white light.
         packets: list[bytes] = []
@@ -206,12 +225,9 @@ class UlanziLight(LightEntity, RestoreEntity):
             packets.append(CMD_ON)
 
         if ATTR_COLOR_TEMP_KELVIN in kwargs:
-            # Setting a colour temperature also ends a running effect.
             self._attr_color_temp_kelvin = int(kwargs[ATTR_COLOR_TEMP_KELVIN])
-            self._attr_effect = EFFECT_OFF
             packets.append(cmd_color_temp(self._attr_color_temp_kelvin))
         elif effect == EFFECT_OFF:
-            self._attr_effect = EFFECT_OFF
             packets.append(cmd_color_temp(self._attr_color_temp_kelvin or 5600))
 
         if ATTR_BRIGHTNESS in kwargs:
@@ -225,16 +241,10 @@ class UlanziLight(LightEntity, RestoreEntity):
             self._attr_is_on = True
         self.async_write_ha_state()
 
-    def _start_scene(self, coro, name: str) -> None:
-        """Run a scene in the background, cancelling any running one."""
-        old = self._scene_task
-        if old is not None and not old.done():
-            old.cancel()
-        self._scene_task = self.hass.async_create_background_task(
-            coro, f"{DOMAIN} {name} scene"
-        )
-
     async def async_turn_off(self, **kwargs: Any) -> None:
+        # Switching off is manual control: it stops a running scene too.
+        self._device.scene_cancel()
+        self._attr_effect = EFFECT_OFF
         status = await self._device.send(CMD_OFF)
         if status is None:
             self._attr_is_on = False

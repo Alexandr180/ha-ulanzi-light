@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.7
+
+- **dawn and dusk now cancel each other** from every entry point (light
+  card effect, `ulanzi_light.dawn/dusk` service, dashboard buttons) — one
+  shared scene per light, starting one stops the other.
+- **Manual control stops a running scene**: switch on/off, brightness,
+  colour temperature, or the `plant` service all cancel a fading dawn/dusk
+  and clear the effect marker.
+- **Finer ramp steps**: brightness in **1 %** steps and colour temperature
+  in **100 K** steps (previously a fixed 15 s per step). The total ramp
+  time is unchanged (fast = 5 min, slow = 20 min).
+- The light card now keeps its dawn/dusk effect marker while the scene is
+  still fading instead of dropping it back to "off" on the first status.
+
 ## 0.4.6
 
 - **`plant` was removed from the effect list** — it is now `off` / `dawn` /

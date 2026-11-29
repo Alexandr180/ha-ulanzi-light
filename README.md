@@ -67,7 +67,8 @@ the regular read off; the state is then only read after a command.
 ## Scenes (dawn / dusk / plant)
 
 Services for slow, lamp-friendly lighting ramps (each step is one BLE
-command, so the lamp does most of the fade itself):
+command — 1 % of brightness / 100 K of colour temperature — so the lamp
+does most of the fade itself):
 
 - `ulanzi_light.dawn` — fade **up** from dim and warm to the target
   brightness/colour temperature (defaults: 100 % / 4500 K). If the light is
@@ -75,6 +76,10 @@ command, so the lamp does most of the fade itself):
 - `ulanzi_light.dusk` — fade **down** to dim and warm, then switch off.
 - `ulanzi_light.plant` — full brightness at the growth temperature
   (default 6500 K), or off with `enabled: false`.
+
+Rules: `dawn` and `dusk` are mutually exclusive — starting one stops the
+other; and any manual control of the light (switch, brightness, colour
+temperature, or the `plant` service) stops a running scene.
 
 Both ramp services accept `mode` (`fast` = 5 min, `slow` = 20 min) or an
 explicit `seconds` value, and an optional `entity_id` to target one light —
@@ -121,6 +126,13 @@ script:
 устройства; встроенные эффекты самой лампы (Flash, TV, …) в списке эффектов
 не показываются. Режим «Растения» — сервис `ulanzi_light.plant`
 (кнопки в готовой карточке дашборда).
+
+Правила работы сцен:
+- **рассвет и закат взаимоисключающие** — запуск одного останавливает другой;
+- любое **ручное управление** (тумблер вкл/выкл, яркость, цветовая
+  температура, сервис «Растения») **останавливает запущенную сцену**;
+- плавность гашения: шаг яркости **1 %**, шаг температуры **100 K** на
+  каждом шаге.
 
 Кнопки сцен (готовый файл
 [`dashboard/ulanzi_scenes_card.yaml`](dashboard/ulanzi_scenes_card.yaml)) —

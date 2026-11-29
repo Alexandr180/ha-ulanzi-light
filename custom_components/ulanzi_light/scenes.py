@@ -1,9 +1,10 @@
 """dawn / dusk / plant scenes for Ulanzi lights.
 
 A scene runs as a background task that ramps brightness and colour
-temperature in steps: one command pair per step, each going through the
-shared device link (which reconnects as needed). Starting a new scene
-for the same light cancels the running one.
+temperature in fine steps — one per 1 % of brightness and per 100 K of
+temperature, each going through the shared device link (which reconnects
+as needed). Starting a new scene for the same light cancels the running
+one, and any manual control of the light stops it too.
 """
 
 from __future__ import annotations
@@ -42,7 +43,8 @@ MODE_FAST = "fast"
 MODE_SLOW = "slow"
 FAST_SECONDS = 300  # 5 minutes
 SLOW_SECONDS = 1200  # 20 minutes
-STEP_SECONDS = 15  # one command pair per step
+BRIGHTNESS_STEP = 1  # one ramp step per 1 % of brightness
+KELVIN_STEP = 100  # one ramp step per 100 K of colour temperature
 
 DAWN_KELVIN = 4500
 DUSK_PCT = 8
@@ -99,21 +101,43 @@ async def _ramp(
     seconds: float,
     power_on: bool,
 ) -> None:
-    """Ramp from the start state to the end state over `seconds`."""
-    steps = max(2, round(seconds / STEP_SECONDS))
+    """Ramp from the start state to the end state over `seconds`.
+
+    One step per 1 % of brightness (or per 100 K when the brightness is
+    not moving); the whole ramp takes `seconds`.
+    """
+    end_pct = max(1, min(100, int(end_pct)))
+    end_k = max(MIN_KELVIN, min(MAX_KELVIN, int(end_k)))
+    start_pct = max(1, min(100, int(start_pct)))
+    start_k = max(MIN_KELVIN, min(MAX_KELVIN, int(start_k)))
+    steps = max(
+        1,
+        max(
+            abs(end_pct - start_pct) // BRIGHTNESS_STEP,
+            abs(end_k - start_k) // KELVIN_STEP,
+        ),
+    )
+    interval = max(0.5, seconds / steps)
     _LOGGER.info(
         "%s: %s%%/%sK -> %s%%/%sK over %ss (%s steps)",
         name, start_pct, start_k, end_pct, end_k, seconds, steps,
     )
     for i in range(1, steps + 1):
         f = i / steps
-        pct = int(round(start_pct + (end_pct - start_pct) * f))
-        k = int(round(start_k + (end_k - start_k) * f))
+        pct = max(1, min(100, int(round(start_pct + (end_pct - start_pct) * f))))
+        k = max(
+            MIN_KELVIN,
+            min(
+                MAX_KELVIN,
+                int(round((start_k + (end_k - start_k) * f) / KELVIN_STEP))
+                * KELVIN_STEP,
+            ),
+        )
         packets = [CMD_ON] if (power_on and i == 1) else []
         packets += [cmd_brightness(pct), cmd_color_temp(k)]
         await dev.send(*packets)
         if i < steps:
-            await asyncio.sleep(STEP_SECONDS)
+            await asyncio.sleep(interval)
 
 
 async def _scene_dawn(dev: UlanziDevice, data: dict) -> None:
@@ -179,22 +203,7 @@ def _entries_for(hass: HomeAssistant, data: dict):
     return selected
 
 
-def _set_task(hass: HomeAssistant, entry_id: str, task: asyncio.Task) -> None:
-    tasks = hass.data[DOMAIN]["tasks"]
-    old = tasks.get(entry_id)
-    if old is not None and not old.done():
-        old.cancel()
-    tasks[entry_id] = task
-
-
-def _unset_task(hass: HomeAssistant, entry_id: str, task: asyncio.Task) -> None:
-    tasks = hass.data[DOMAIN]["tasks"]
-    if tasks.get(entry_id) is task:
-        tasks.pop(entry_id, None)
-
-
 async def _start(hass: HomeAssistant, scene: str, data: dict) -> None:
-    hass.data.setdefault(DOMAIN, {}).setdefault("tasks", {})
     for entry in _entries_for(hass, data):
         dev = entry.runtime_data
         if scene == "dawn":
@@ -203,9 +212,9 @@ async def _start(hass: HomeAssistant, scene: str, data: dict) -> None:
             coro = _scene_dusk(dev, data)
         else:
             coro = _scene_plant(dev, data)
-        task = hass.async_create_background_task(coro, name=f"ulanzi_{scene}")
-        _set_task(hass, entry.entry_id, task)
-        task.add_done_callback(lambda t, eid=entry.entry_id: _unset_task(hass, eid, t))
+        # scene_start cancels the scene that is running for this light
+        # (dawn vs dusk) or stops it (plant / manual control).
+        dev.scene_start(hass, coro, f"ulanzi_{scene}")
 
 
 async def async_setup_scenes(hass: HomeAssistant) -> None:
