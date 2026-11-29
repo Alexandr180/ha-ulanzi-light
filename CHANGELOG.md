@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.1
+
+- Dashboard card for the scene services: buttons (dawn/dusk/plant) plus
+  sliders for target colour temperature, target brightness and duration
+  (`dashboard/ulanzi_scenes_card.yaml`).
+- HACS badge in the README now points to this fork.
+
+## 0.4.0
+
+- Scene services: `ulanzi_light.dawn` (fade up to a target),
+  `ulanzi_light.dusk` (fade down, then off), `ulanzi_light.plant`
+  (full brightness at the growth temperature).
+- VL-200Bi tested.
+
 ## 0.3.1
 
 - The HACS validation runs with no checks skipped.

@@ -1,0 +1,87 @@
+# ============================================================
+# Карточка Ulanzi: кнопки Рассвет/Закат/Растения + ползунки
+#
+# ШАГ 1. Создать 3 помощника (Настройки → Устройства и службы →
+#        «Создать помощник» → Число), ИЛИ вписать в
+#        configuration.yaml (блок input_number:):
+#
+#   input_number:
+#     - name: "Ulanzi target kelvin"
+#       id: ulanzi_target_kelvin
+#       min: 2700
+#       max: 6500
+#       step: 50
+#       initial: 4500
+#     - name: "Ulanzi target brightness"
+#       id: ulanzi_target_brightness
+#       min: 1
+#       max: 100
+#       step: 1
+#       initial: 100
+#     - name: "Ulanzi duration"
+#       id: ulanzi_duration
+#       min: 10
+#       max: 3600
+#       step: 30
+#       initial: 300
+#
+# ШАГ 2. Дашборд → Правый верхний уголок → «Редактировать вкладку»
+#        → внизу «Добавить карточку» → «Редактировать в YAML» →
+#        вставить этот файл целиком.
+#
+# Кнопки работают без entity_id → затронут ВСЕ Ulanzi-светильники.
+# Если нужно только один — добавь в service_data:
+#   entity_id: light.ulanzi_light
+# ============================================================
+type: vertical-stack
+title: "Ulanzi — сценарии"
+cards:
+  # ---------- Кнопки ----------
+  - type: horizontal-stack
+    cards:
+      - type: button
+        name: Рассвет
+        icon: mdi:weather-sunset-up
+        action:
+          action: service
+          service: ulanzi_light.dawn
+          service_data:
+            seconds: "{{ states('input_number.ulanzi_duration') | int }}"
+            brightness: "{{ states('input_number.ulanzi_target_brightness') | int }}"
+            color_temp_kelvin: "{{ states('input_number.ulanzi_target_kelvin') | int }}"
+
+      - type: button
+        name: Закат
+        icon: mdi:weather-sunset
+        action:
+          action: service
+          service: ulanzi_light.dusk
+          service_data:
+            seconds: "{{ states('input_number.ulanzi_duration') | int }}"
+
+      - type: button
+        name: Растения
+        icon: mdi:leaf
+        action:
+          action: service
+          service: ulanzi_light.plant
+          service_data:
+            enabled: true
+            brightness: "{{ states('input_number.ulanzi_target_brightness') | int }}"
+            color_temp_kelvin: "{{ states('input_number.ulanzi_target_kelvin') | int }}"
+
+  # ---------- Ползунки (помощники) ----------
+  - type: entity
+    entity: input_number.ulanzi_target_kelvin
+    name: "Цель: температура"
+    icon: mdi:thermometer
+
+  - type: entity
+    entity: input_number.ulanzi_target_brightness
+    name: "Цель: яркость"
+    icon: mdi:brightness-6
+
+  - type: entity
+    entity: input_number.ulanzi_duration
+    name: "Длительность, сек"
+    icon: mdi:timer-outline

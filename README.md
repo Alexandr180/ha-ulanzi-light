@@ -39,7 +39,7 @@ If your light works (or does not), please open an issue with the model name.
 
 ### HACS (recommended)
 
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=meszimark&repository=ha-ulanzi-light&category=integration)
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Alexandr180&repository=ha-ulanzi-light&category=integration)
 
 Or: HACS → search for **Ulanzi Light** → Download, then restart Home Assistant.
 
@@ -102,6 +102,28 @@ script:
         data:
           enabled: true
 ```
+
+## Карточка дашборда (кнопки + ползунки)
+
+В папке [`dashboard/ulanzi_scenes_card.yaml`](dashboard/ulanzi_scenes_card.yaml) —
+готовая карточка: кнопки **Рассвет / Закат / Растения** и три ползунка —
+целевая температура (2700–6500 K), целевая яркость (1–100 %) и длительность
+(10–3600 с). Значения ползунков подставляются в сервис в момент нажатия.
+
+1. Создайте три помощника «Число» (Настройки → Устройства и службы →
+   Создать помощник):
+
+   | Идентификатор | Мин | Макс | Шаг | Стартовое |
+   | --- | --- | --- | --- | --- |
+   | `ulanzi_target_kelvin` | 2700 | 6500 | 50 | 4500 |
+   | `ulanzi_target_brightness` | 1 | 100 | 1 | 100 |
+   | `ulanzi_duration` | 10 | 3600 | 30 | 300 |
+
+2. Дашборд → «Редактировать вкладку» → «Добавить карточку» →
+   «Редактировать в YAML» → вставьте содержимое файла.
+
+Кнопки без `entity_id` включают все Ulanzi-светильники; чтобы задеть один —
+добавьте `entity_id` в `service_data`.
 
 ## Known limitations
 
