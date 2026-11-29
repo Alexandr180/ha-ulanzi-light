@@ -1,47 +1,38 @@
 # ============================================================
-# Карточка Ulanzi: кнопки Рассвет/Закат/Растения + ползунки
+# Карточка Ulanzi v2: состояние лампы + кнопки сцен + ползунки
 #
 # ШАГ 1. Создать 3 помощника (Настройки → Устройства и службы →
-#        «Создать помощник» → Число), ИЛИ вписать в
-#        configuration.yaml (блок input_number:):
+#        «Создать помощник» → Число):
+#   id: ulanzi_target_kelvin     (2700–6500, шаг 50, нач. 4500)
+#   id: ulanzi_target_brightness (1–100,  шаг 1,  нач. 100)
+#   id: ulanzi_duration          (10–3600, шаг 30, нач. 300)
 #
-#   input_number:
-#     - name: "Ulanzi target kelvin"
-#       id: ulanzi_target_kelvin
-#       min: 2700
-#       max: 6500
-#       step: 50
-#       initial: 4500
-#     - name: "Ulanzi target brightness"
-#       id: ulanzi_target_brightness
-#       min: 1
-#       max: 100
-#       step: 1
-#       initial: 100
-#     - name: "Ulanzi duration"
-#       id: ulanzi_duration
-#       min: 10
-#       max: 3600
-#       step: 30
-#       initial: 300
+# ШАГ 2. Дашборд → «Редактировать вкладку» → «Добавить карточку»
+#        → «Редактировать в YAML» → вставить этот файл целиком.
 #
-# ШАГ 2. Дашборд → Правый верхний уголок → «Редактировать вкладку»
-#        → внизу «Добавить карточку» → «Редактировать в YAML» →
-#        вставить этот файл целиком.
-#
-# Кнопки работают без entity_id → затронут ВСЕ Ulanzi-светильники.
-# Если нужно только один — добавь в service_data:
-#   entity_id: light.ulanzi_light
+# ВАЖНО: в строке `entity:` ниже подставь свой light-сущность —
+#        Настройки → Устройства и службы → карточка Ulanzi.
+#        Если entity_id не верный, верхний блок покажет пустым,
+#        остальная карточка будет работать.
 # ============================================================
 type: vertical-stack
-title: "Ulanzi — сценарии"
+title: "Ulanzi"
 cards:
-  # ---------- Кнопки ----------
+  # ---------- Состояние лампы ----------
+  - type: light
+    entity: light.ulanzi_vl_200bi
+    name: ""
+    effect: true
+    color_temp: true
+
+  # ---------- Кнопки сцен ----------
   - type: horizontal-stack
     cards:
       - type: button
         name: Рассвет
         icon: mdi:weather-sunset-up
+        height: 80px
+        width: 140px
         action:
           action: service
           service: ulanzi_light.dawn
@@ -53,15 +44,21 @@ cards:
       - type: button
         name: Закат
         icon: mdi:weather-sunset
+        height: 80px
+        width: 140px
         action:
           action: service
           service: ulanzi_light.dusk
           service_data:
             seconds: "{{ states('input_number.ulanzi_duration') | int }}"
 
+  - type: horizontal-stack
+    cards:
       - type: button
-        name: Растения
+        name: Растения вкл
         icon: mdi:leaf
+        height: 80px
+        width: 140px
         action:
           action: service
           service: ulanzi_light.plant
@@ -69,6 +66,17 @@ cards:
             enabled: true
             brightness: "{{ states('input_number.ulanzi_target_brightness') | int }}"
             color_temp_kelvin: "{{ states('input_number.ulanzi_target_kelvin') | int }}"
+
+      - type: button
+        name: Растения выкл
+        icon: mdi:leaf-off
+        height: 80px
+        width: 140px
+        action:
+          action: service
+          service: ulanzi_light.plant
+          service_data:
+            enabled: false
 
   # ---------- Ползунки (помощники) ----------
   - type: entity

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2
+
+- Dashboard card v2 (`dashboard/ulanzi_scenes_card.yaml`): adds a live
+  light state block (on/off, brightness, colour temperature, effects,
+  direct toggle) on top of the scene buttons, and a separate
+  "plant off" button. Set your light entity id in the card.
+
 ## 0.4.1
 
 - Dashboard card for the scene services: buttons (dawn/dusk/plant) plus
