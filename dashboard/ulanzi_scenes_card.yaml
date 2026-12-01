@@ -4,7 +4,7 @@
 #
 # ШАГ 1. Создать 3 помощника (Настройки → Устройства и службы →
 #        «Создать помощник» → Число):
-#   id: ulanzi_target_kelvin     (2700–6500, шаг 50, нач. 4500)
+#   id: ulanzi_target_kelvin     (2700–6500, шаг 100, нач. 4500)
 #   id: ulanzi_target_brightness (1–100,  шаг 1,  нач. 100)
 #   id: ulanzi_duration          (10–3600, шаг 30, нач. 300)
 #
@@ -24,9 +24,22 @@ cards:
   # dusk (закат) — выбор эффекта запускает сцену.
   - type: light
     entity: light.ulanzi_vl_200bi
-    name: ""
-    effect: true
     color_temp: true
+    effect: true
+
+  # Текущие значения: яркость (%) и температура (К) — всегда видны.
+  # (В HA на слайдере температуры при покое показывается % от диапазона —
+  #  особенность фронтенда HA, а не интеграции.)
+  - type: template
+    entities:
+      light.ulanzi_vl_200bi:
+        name: "Лампа сейчас"
+        icon: mdi:lamp
+        state: >
+          {{ ((state_attr('light.ulanzi_vl_200bi', 'brightness') or 0) * 100 // 255) }}%
+          ,
+          {{ state_attr('light.ulanzi_vl_200bi', 'color_temp_kelvin') or 0 }}
+          K
 
   # ---------- Кнопки сцен ----------
   - type: horizontal-stack

@@ -122,6 +122,10 @@ async def _ramp(
         "%s: %s%%/%sK -> %s%%/%sK over %ss (%s steps)",
         name, start_pct, start_k, end_pct, end_k, seconds, steps,
     )
+    if power_on:
+        # Light the lamp at the starting state so the ramp begins from it
+        # (1% - nearly dark) instead of jumping to the first step's value.
+        await dev.send(CMD_ON, cmd_brightness(start_pct), cmd_color_temp(start_k))
     for i in range(1, steps + 1):
         f = i / steps
         pct = max(1, min(100, int(round(start_pct + (end_pct - start_pct) * f))))
@@ -133,9 +137,7 @@ async def _ramp(
                 * KELVIN_STEP,
             ),
         )
-        packets = [CMD_ON] if (power_on and i == 1) else []
-        packets += [cmd_brightness(pct), cmd_color_temp(k)]
-        await dev.send(*packets)
+        await dev.send(cmd_brightness(pct), cmd_color_temp(k))
         if i < steps:
             await asyncio.sleep(interval)
 
@@ -146,7 +148,7 @@ async def _scene_dawn(dev: UlanziDevice, data: dict) -> None:
     if st is not None and st.is_on:
         start_pct, start_k, power_on = st.brightness_pct, st.kelvin, False
     else:
-        start_pct, start_k, power_on = 10, DUSK_KELVIN, True
+        start_pct, start_k, power_on = 1, DUSK_KELVIN, True
     await _ramp(
         dev, dev.name,
         start_pct, start_k,

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.8
+
+- **`dawn` now starts from 1 %** when the lamp is off: it lights up in the
+  dimmest state first, then fades up smoothly (previously it jumped straight
+  to ~11 % on the first ramp step).
+- Dashboard card: live "Lamp now: N % / NNNN K" readout under the light card,
+  and kelvin helper step set to 100 to match the ramp.
+
 ## 0.4.7
 
 - **dawn and dusk now cancel each other** from every entry point (light
