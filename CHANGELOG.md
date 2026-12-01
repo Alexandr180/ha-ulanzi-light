@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.10
+
+- **Scene power-on now waits for the lamp to accept the starting state.**
+  When a scene (dawn/dusk) has to switch an off lamp on, it sets the
+  starting brightness (1 %) and colour temperature, then **polls the lamp
+  until it reports that value back** before sending the power-on command.
+  Previously the lamp could still come up at its remembered brightness
+  (e.g. 68 %) for a moment. Verified on the hardware: from a remembered
+  68 % the lamp now powers on directly at 1 %.
+
 ## 0.4.9
 
 - **No bright flash when a scene switches the lamp on**: the lamp remembers

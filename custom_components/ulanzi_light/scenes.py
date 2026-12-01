@@ -124,10 +124,28 @@ async def _ramp(
     )
     if power_on:
         # The lamp remembers its last brightness and would light up there if
-        # switched on first. It accepts brightness/colour commands while off,
-        # so set the starting state (1% - nearly dark) first; the lamp then
-        # comes up directly at that state.
-        await dev.send(cmd_brightness(start_pct), cmd_color_temp(start_k))
+        # switched on first. It accepts brightness/colour while off, but
+        # only honours them once it has confirmed them - so send the
+        # starting state (1% - nearly dark) and poll until the lamp reports
+        # it back, and only then power it on.
+        confirmed = False
+        for _attempt in range(10):
+            await dev.send(
+                cmd_brightness(start_pct), cmd_color_temp(start_k),
+                query=False,
+            )
+            await asyncio.sleep(0.3)
+            status = await dev.send()  # query only
+            if status is not None and status.brightness_pct == start_pct:
+                confirmed = True
+                break
+        if not confirmed:
+            _LOGGER.warning(
+                "%s: lamp did not confirm %s%% while off; powering on "
+                "anyway (the ramp will settle the state)",
+                name, start_pct,
+            )
+        await asyncio.sleep(0.5)
         await dev.send(CMD_ON)
     for i in range(1, steps + 1):
         f = i / steps
