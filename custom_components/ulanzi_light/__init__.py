@@ -7,7 +7,11 @@ from homeassistant.const import CONF_ADDRESS, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN
+from .const import (
+    CONF_TARGET_BRIGHTNESS,
+    CONF_TARGET_TEMPERATURE,
+    DOMAIN,
+)
 from .device import UlanziDevice
 from .scenes import async_setup_scenes
 
@@ -22,7 +26,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    entry.runtime_data = UlanziDevice(hass, entry.data[CONF_ADDRESS], entry.title)
+    device = UlanziDevice(hass, entry.data[CONF_ADDRESS], entry.title)
+    device.target_brightness_entity = entry.options.get(CONF_TARGET_BRIGHTNESS)
+    device.target_temperature_entity = entry.options.get(CONF_TARGET_TEMPERATURE)
+    entry.runtime_data = device
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True

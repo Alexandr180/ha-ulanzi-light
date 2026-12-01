@@ -38,6 +38,10 @@ class UlanziDevice:
         self.address = address
         self.name = name
         self.status: UlanziStatus | None = None
+        # input_number helpers used as scene targets when a scene starts
+        # without an explicit brightness / colour temperature (options).
+        self.target_brightness_entity: str | None = None
+        self.target_temperature_entity: str | None = None
         self._client: BleakClientWithServiceCache | None = None
         self._lock = asyncio.Lock()
         self._status_event = asyncio.Event()

@@ -60,9 +60,17 @@ folder and restart Home Assistant.
 
 ## Options
 
-**Settings → Devices & services → Ulanzi Light → Configure** sets how often
-Home Assistant asks the light for its state (60 seconds by default). `0` turns
-the regular read off; the state is then only read after a command.
+**Settings → Devices & services → Ulanzi Light → Configure** sets:
+
+- **poll interval** — how often Home Assistant asks the light for its state
+  (60 seconds by default). `0` turns the regular read off; the state is then
+  only read after a command.
+- **target brightness / target colour temperature** — optional
+  **input_number** helpers that define where the **dawn** fade ends (1–100 %
+  and 2700–6500 K). The value is read when the scene starts, so the helper
+  can be changed between runs. A brightness or colour temperature given in
+  the `ulanzi_light.dawn` service call itself wins over the helper; with no
+  helper set dawn ends at 100 % / 4500 K.
 
 ## Scenes (dawn / dusk / plant)
 

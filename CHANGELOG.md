@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.11
+
+- **The `dawn` scene now respects your target brightness.** Two optional
+  **input_number** helpers can be set in the integration options:
+  - *target brightness* (1–100 %) — where the dawn fade ends;
+  - *target colour temperature* (2700–6500 K) — where it ends.
+  The helper value is read **when the scene starts**, so moving the slider
+  takes effect on the next run. A brightness/colour temperature given in
+  the `ulanzi_light.dawn` service call itself always wins over the helper;
+  with no helper set the built-in 100 % / 4500 K applies. This works for
+  every entry point: the light card's **dawn** effect, the service, and
+  dashboard buttons.
+
 ## 0.4.10
 
 - **Scene power-on now waits for the lamp to accept the starting state.**

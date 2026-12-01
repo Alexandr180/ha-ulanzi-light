@@ -14,6 +14,13 @@ CONF_POLL_INTERVAL = "poll_interval"
 DEFAULT_POLL_INTERVAL = 60
 MAX_POLL_INTERVAL = 3600
 
+# Optional input_number helpers holding the scene targets. When a scene
+# starts without an explicit brightness / colour temperature (the light
+# card's dawn/dusk effects, or a dashboard button that does not pass them),
+# the helper value is used instead of the built-in default.
+CONF_TARGET_BRIGHTNESS = "target_brightness_entity"
+CONF_TARGET_TEMPERATURE = "target_temperature_entity"
+
 MIN_KELVIN = 2700
 MAX_KELVIN = 6500
 

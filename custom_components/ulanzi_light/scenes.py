@@ -15,7 +15,11 @@ import logging
 import voluptuous as vol
 
 import homeassistant.helpers.config_validation as cv
-from homeassistant.const import ATTR_ENTITY_ID
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -62,8 +66,10 @@ SCHEMA_DAWN = vol.Schema(
         vol.Optional(ATTR_ENTITY_ID): cv.entity_ids,
         vol.Optional(CONF_MODE, default=MODE_SLOW): _MODE,
         vol.Optional(CONF_SECONDS): _SECONDS,
-        vol.Optional(CONF_BRIGHTNESS, default=100): _PCT,
-        vol.Optional(CONF_KELVIN, default=DAWN_KELVIN): _KELVIN,
+        # No defaults here: an absent value falls back to the configured
+        # target helpers (options), then to 100 % / 4500 K in _scene_dawn.
+        vol.Optional(CONF_BRIGHTNESS): _PCT,
+        vol.Optional(CONF_KELVIN): _KELVIN,
     }
 )
 
@@ -89,6 +95,25 @@ def _seconds(data: dict) -> float:
     if CONF_SECONDS in data:
         return float(data[CONF_SECONDS])
     return FAST_SECONDS if data[CONF_MODE] == MODE_FAST else SLOW_SECONDS
+
+
+async def _helper_number(hass: HomeAssistant, entity_id: str | None) -> float | None:
+    """The current value of an input_number helper (options).
+
+    None when the option is empty, the entity does not exist or is
+    unavailable, or its state is not a number.
+    """
+    if not entity_id:
+        return None
+    state = hass.states.async_get(entity_id)
+    if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        _LOGGER.warning("Target helper %s is not available", entity_id)
+        return None
+    try:
+        return float(state.state)
+    except (TypeError, ValueError):
+        _LOGGER.warning("Target helper %s does not hold a number", entity_id)
+        return None
 
 
 async def _ramp(
@@ -164,7 +189,22 @@ async def _ramp(
 
 
 async def _scene_dawn(dev: UlanziDevice, data: dict) -> None:
-    """Fade from dim and warm up to the target brightness/temperature."""
+    """Fade from dim and warm up to the target brightness/temperature.
+
+    The target comes from the service call; when it is not given (the
+    light card's "dawn" effect, or a button without parameters), from
+    the target helpers configured in the options; then from the built-in
+    100 % / 4500 K.
+    """
+    end_pct = data.get(CONF_BRIGHTNESS)
+    if end_pct is None:
+        val = await _helper_number(dev.hass, dev.target_brightness_entity)
+        end_pct = int(val) if val is not None else 100
+    end_k = data.get(CONF_KELVIN)
+    if end_k is None:
+        val = await _helper_number(dev.hass, dev.target_temperature_entity)
+        end_k = int(val) if val is not None else DAWN_KELVIN
+
     st = dev.status
     if st is not None and st.is_on:
         start_pct, start_k, power_on = st.brightness_pct, st.kelvin, False
@@ -173,7 +213,7 @@ async def _scene_dawn(dev: UlanziDevice, data: dict) -> None:
     await _ramp(
         dev, dev.name,
         start_pct, start_k,
-        data.get(CONF_BRIGHTNESS, 100), data.get(CONF_KELVIN, DAWN_KELVIN),
+        end_pct, end_k,
         _seconds(data), power_on,
     )
 

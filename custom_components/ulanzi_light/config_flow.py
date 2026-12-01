@@ -19,6 +19,8 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -26,6 +28,8 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_POLL_INTERVAL,
+    CONF_TARGET_BRIGHTNESS,
+    CONF_TARGET_TEMPERATURE,
     DEFAULT_POLL_INTERVAL,
     DOMAIN,
     MAX_POLL_INTERVAL,
@@ -118,20 +122,32 @@ class UlanziConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class UlanziOptionsFlow(OptionsFlow):
-    """How often the light is asked for its state."""
+    """State read interval and the dawn scene's target helpers."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if user_input is not None:
             return self.async_create_entry(
-                data={CONF_POLL_INTERVAL: int(user_input[CONF_POLL_INTERVAL])}
+                data={
+                    CONF_POLL_INTERVAL: int(user_input[CONF_POLL_INTERVAL]),
+                    CONF_TARGET_BRIGHTNESS: user_input.get(CONF_TARGET_BRIGHTNESS),
+                    CONF_TARGET_TEMPERATURE: user_input.get(
+                        CONF_TARGET_TEMPERATURE
+                    ),
+                }
             )
         current = self.config_entry.options.get(
             CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL
         )
         return self.async_show_form(
             step_id="init",
+            description=(
+                "Leave a target helper empty to use the built-in default "
+                "(dawn ends at 100 % / 4500 K). The helper is read when the "
+                "scene starts: a brightness or colour temperature given in "
+                "the service call itself always wins."
+            ),
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_POLL_INTERVAL, default=current): NumberSelector(
@@ -142,7 +158,19 @@ class UlanziOptionsFlow(OptionsFlow):
                             unit_of_measurement="s",
                             mode=NumberSelectorMode.BOX,
                         )
-                    )
+                    ),
+                    vol.Optional(
+                        CONF_TARGET_BRIGHTNESS,
+                        default=self.config_entry.options.get(
+                            CONF_TARGET_BRIGHTNESS
+                        ),
+                    ): EntitySelector(EntitySelectorConfig(domain="input_number")),
+                    vol.Optional(
+                        CONF_TARGET_TEMPERATURE,
+                        default=self.config_entry.options.get(
+                            CONF_TARGET_TEMPERATURE
+                        ),
+                    ): EntitySelector(EntitySelectorConfig(domain="input_number")),
                 }
             ),
         )
