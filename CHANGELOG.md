@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.9
+
+- **No bright flash when a scene switches the lamp on**: the lamp remembers
+  its last brightness and would light up there for a moment before the new
+  value arrived. It was verified on the hardware that it accepts brightness
+  and colour-temperature commands while still off — so the scene now sets
+  the starting state (1 % / 2700 K) first and only then powers the lamp on;
+  it comes up directly at 1 %.
+
 ## 0.4.8
 
 - **`dawn` now starts from 1 %** when the lamp is off: it lights up in the

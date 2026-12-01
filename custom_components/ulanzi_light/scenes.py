@@ -123,9 +123,12 @@ async def _ramp(
         name, start_pct, start_k, end_pct, end_k, seconds, steps,
     )
     if power_on:
-        # Light the lamp at the starting state so the ramp begins from it
-        # (1% - nearly dark) instead of jumping to the first step's value.
-        await dev.send(CMD_ON, cmd_brightness(start_pct), cmd_color_temp(start_k))
+        # The lamp remembers its last brightness and would light up there if
+        # switched on first. It accepts brightness/colour commands while off,
+        # so set the starting state (1% - nearly dark) first; the lamp then
+        # comes up directly at that state.
+        await dev.send(cmd_brightness(start_pct), cmd_color_temp(start_k))
+        await dev.send(CMD_ON)
     for i in range(1, steps + 1):
         f = i / steps
         pct = max(1, min(100, int(round(start_pct + (end_pct - start_pct) * f))))
