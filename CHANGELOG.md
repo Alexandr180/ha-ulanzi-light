@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.12
+
+- **Dawn target brightness default is now 50 %** (was 100 %): when no
+  brightness is given in the `ulanzi_light.dawn` call and no *target
+  brightness* helper is configured in the options, the fade ends at 50 %
+  / 4500 K. An explicit service parameter or a configured helper still
+  wins.
+
 ## 0.4.11
 
 - **The `dawn` scene now respects your target brightness.** Two optional

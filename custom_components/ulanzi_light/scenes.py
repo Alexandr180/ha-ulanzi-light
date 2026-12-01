@@ -50,6 +50,7 @@ SLOW_SECONDS = 1200  # 20 minutes
 BRIGHTNESS_STEP = 1  # one ramp step per 1 % of brightness
 KELVIN_STEP = 100  # one ramp step per 100 K of colour temperature
 
+DAWN_PCT = 50
 DAWN_KELVIN = 4500
 DUSK_PCT = 8
 DUSK_KELVIN = 2700
@@ -67,7 +68,7 @@ SCHEMA_DAWN = vol.Schema(
         vol.Optional(CONF_MODE, default=MODE_SLOW): _MODE,
         vol.Optional(CONF_SECONDS): _SECONDS,
         # No defaults here: an absent value falls back to the configured
-        # target helpers (options), then to 100 % / 4500 K in _scene_dawn.
+        # target helpers (options), then to 50 % / 4500 K in _scene_dawn.
         vol.Optional(CONF_BRIGHTNESS): _PCT,
         vol.Optional(CONF_KELVIN): _KELVIN,
     }
@@ -194,12 +195,12 @@ async def _scene_dawn(dev: UlanziDevice, data: dict) -> None:
     The target comes from the service call; when it is not given (the
     light card's "dawn" effect, or a button without parameters), from
     the target helpers configured in the options; then from the built-in
-    100 % / 4500 K.
+    50 % / 4500 K.
     """
     end_pct = data.get(CONF_BRIGHTNESS)
     if end_pct is None:
         val = await _helper_number(dev.hass, dev.target_brightness_entity)
-        end_pct = int(val) if val is not None else 100
+        end_pct = int(val) if val is not None else DAWN_PCT
     end_k = data.get(CONF_KELVIN)
     if end_k is None:
         val = await _helper_number(dev.hass, dev.target_temperature_entity)
